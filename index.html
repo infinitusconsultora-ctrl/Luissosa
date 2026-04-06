@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#16324f" />
+  <meta name="description" content="Panel Ejecutivo de Productividad - Gestión de actividades, Kanban, Eisenhower y más." />
+  <title>Panel de Productividad</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-light">
+
+  <!-- AUTH OVERLAY -->
+  <div id="authOverlay" class="overlay">
+    <div class="auth-box" id="loginBox">
+      <div class="auth-logo">
+        <div class="auth-logo-icon">📊</div>
+        <h2>Panel de Productividad</h2>
+        <p class="login-hint">Ingrese sus credenciales para acceder.</p>
+      </div>
+      <form id="loginForm" onsubmit="event.preventDefault(); loginUser();">
+        <div class="field span-12-field">
+          <label>Usuario</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">👤</span>
+            <input type="text" id="loginUsername" placeholder="Ej. jperez" autocomplete="username" required />
+          </div>
+        </div>
+        <div class="field span-12-field">
+          <label>Contraseña</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">🔒</span>
+            <input type="password" id="loginPassword" placeholder="••••••" autocomplete="current-password" required />
+            <button type="button" class="btn-toggle-pass" onclick="togglePass('loginPassword')">👁</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary full-width mt-12">Ingresar al Panel</button>
+      </form>
+      <div class="auth-links">
+        <a onclick="showAuthBox('registerBox')">Crear cuenta</a>
+        <a onclick="showAuthBox('recoverBox')">¿Olvidó contraseña?</a>
+      </div>
+    </div>
+
+    <div class="auth-box hidden" id="registerBox">
+      <div class="auth-logo">
+        <div class="auth-logo-icon">✨</div>
+        <h2>Registro de Usuario</h2>
+        <p class="login-hint">Los usuarios con cargo "Admin" o "Gerente" tendrán acceso total.</p>
+      </div>
+      <form id="registerForm" onsubmit="event.preventDefault(); registerUser();">
+        <div class="field span-12-field">
+          <label>Nombre Completo <span class="required-mark">*</span></label>
+          <input type="text" id="regFullName" placeholder="Ej. Juan Pérez" required />
+        </div>
+        <div class="field span-12-field">
+          <label>Cargo <span class="required-mark">*</span></label>
+          <input type="text" id="regRole" placeholder="Ej. Analista TH" required />
+        </div>
+        <div class="field span-12-field">
+          <label>Usuario <span class="required-mark">*</span></label>
+          <input type="text" id="regUsername" placeholder="Ej. jperez" required />
+        </div>
+        <div class="field span-12-field">
+          <label>Contraseña <span class="required-mark">*</span></label>
+          <div class="input-icon-wrap">
+            <input type="password" id="regPassword" placeholder="Cree una contraseña" required />
+            <button type="button" class="btn-toggle-pass" onclick="togglePass('regPassword')">👁</button>
+          </div>
+          <div class="password-strength" id="passStrength"></div>
+        </div>
+        <button type="submit" class="btn-primary full-width mt-12">Registrarse</button>
+      </form>
+      <div class="auth-links center">
+        <a onclick="showAuthBox('loginBox')">← Volver al inicio de sesión</a>
+      </div>
+    </div>
+
+    <div class="auth-box hidden" id="recoverBox">
+      <div class="auth-logo">
+        <div class="auth-logo-icon">🔑</div>
+        <h2>Recuperar Acceso</h2>
+        <p class="login-hint">Ingrese su nombre de usuario para recuperar acceso.</p>
+      </div>
+      <form id="recoverForm" onsubmit="event.preventDefault(); recoverPassword();">
+        <div class="field span-12-field">
+          <label>Nombre de Usuario</label>
+          <input type="text" id="recoverUsername" placeholder="Ej. jperez" required />
+        </div>
+        <button type="submit" class="btn-primary full-width mt-12">Recuperar Contraseña</button>
+      </form>
+      <div class="auth-links center">
+        <a onclick="showAuthBox('loginBox')">← Volver al inicio de sesión</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ACTIVIDAD -->
+  <div id="activityModalOverlay" class="overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">Nueva Actividad</h2>
+        <button class="btn-close" onclick="cerrarModalActividad()" title="Cerrar">×</button>
+      </div>
+      <form id="activityForm">
+        <input type="hidden" id="editId" value="" />
+        <div class="form-grid">
+          <div class="field span-6-field">
+            <label>Fecha Inicio <span class="required-mark">*</span></label>
+            <input type="date" id="fechaInicio" />
+          </div>
+          <div class="field span-6-field">
+            <label>Fecha Compromiso <span class="required-mark">*</span></label>
+            <input type="date" id="fechaCompromiso" />
+          </div>
+          <div class="field span-12-field">
+            <label>Actividad <span class="required-mark">*</span></label>
+            <input type="text" id="actividad" placeholder="Descripción clara de la actividad" />
+          </div>
+          <div class="field span-4-field">
+            <label>Estado <span class="required-mark">*</span></label>
+            <select id="estado">
+              <option value="">Seleccione</option>
+              <option value="Pendiente">🔘 Pendiente</option>
+              <option value="En proceso">🔵 En proceso</option>
+              <option value="En espera">🟡 En espera</option>
+              <option value="Finalizado">✅ Finalizado</option>
+            </select>
+          </div>
+          <div class="field span-4-field">
+            <label>Prioridad <span class="required-mark">*</span></label>
+            <select id="prioridad">
+              <option value="">Seleccione</option>
+              <option value="Alta">🔴 Alta</option>
+              <option value="Media">🟡 Media</option>
+              <option value="Baja">🟢 Baja</option>
+            </select>
+          </div>
+          <div class="field span-4-field">
+            <label>Cuadrante Eisenhower <span class="required-mark">*</span></label>
+            <select id="cuadrante">
+              <option value="">Seleccione</option>
+              <option value="Urgente e Importante">⚡ Urgente e Importante</option>
+              <option value="Importante no Urgente">📌 Importante no Urgente</option>
+              <option value="Urgente no Importante">📢 Urgente no Importante</option>
+              <option value="No Urgente no Importante">📋 No Urgente no Importante</option>
+            </select>
+          </div>
+          <div class="field span-12-field">
+            <label>Observación</label>
+            <textarea id="observacion" placeholder="Comentarios, bloqueos o novedades adicionales" rows="3"></textarea>
+          </div>
+          <div class="field span-12-field modal-actions">
+            <button type="button" class="btn-secondary" onclick="cerrarModalActividad()">Cancelar</button>
+            <button type="button" id="btnGuardar" class="btn-primary" onclick="guardarActividad()">💾 Guardar actividad</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL USUARIOS -->
+  <div id="usersModalOverlay" class="overlay hidden">
+    <div class="modal-content" style="max-width:620px;">
+      <div class="modal-header">
+        <h2>👥 Gestión de Usuarios</h2>
+        <button class="btn-close" onclick="cerrarModalUsuarios()">×</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Nombre</th>
+              <th>Cargo</th>
+              <th>Rol</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyUsuarios"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="cerrarModalUsuarios()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETALLE ACTIVIDAD -->
+  <div id="detailModalOverlay" class="overlay hidden">
+    <div class="modal-content" style="max-width:600px;">
+      <div class="modal-header">
+        <h2>📋 Detalle de Actividad</h2>
+        <button class="btn-close" onclick="cerrarModalDetalle()">×</button>
+      </div>
+      <div id="detailContent"></div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="cerrarModalDetalle()">Cerrar</button>
+        <button class="btn-primary" id="btnEditFromDetail" onclick="">✎ Editar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- MAIN APP -->
+  <div class="app-shell hidden" id="mainContainer">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">📊</div>
+        <div class="brand-text">
+          <span class="brand-name">Productividad</span>
+          <span class="brand-sub">Panel Ejecutivo</span>
+        </div>
+        <button class="sidebar-close" id="sidebarClose" onclick="closeSidebar()">×</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a class="nav-item active" onclick="showSection('dashboard')" data-section="dashboard">
+          <span class="nav-icon">📊</span>
+          <span class="nav-label">Dashboard</span>
+        </a>
+        <a class="nav-item" onclick="showSection('actividades')" data-section="actividades">
+          <span class="nav-icon">📋</span>
+          <span class="nav-label">Actividades</span>
+          <span class="nav-badge" id="badgeActividades">0</span>
+        </a>
+        <a class="nav-item" onclick="showSection('kanban')" data-section="kanban">
+          <span class="nav-icon">🗂</span>
+          <span class="nav-label">Tablero Kanban</span>
+        </a>
+        <a class="nav-item" onclick="showSection('eisenhower')" data-section="eisenhower">
+          <span class="nav-icon">🎯</span>
+          <span class="nav-label">Matriz Eisenhower</span>
+        </a>
+        <a class="nav-item" onclick="showSection('notas')" data-section="notas">
+          <span class="nav-icon">📝</span>
+          <span class="nav-label">Notas Rápidas</span>
+          <span class="nav-badge" id="badgeNotas">0</span>
+        </a>
+        <a class="nav-item" onclick="showSection('reportes')" data-section="reportes" id="navReportes">
+          <span class="nav-icon">📈</span>
+          <span class="nav-label">Reportes</span>
+        </a>
+        <a class="nav-item" onclick="showSection('configuracion')" data-section="configuracion">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-label">Configuración</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-user">
+        <div class="user-avatar" id="sidebarAvatar">U</div>
+        <div class="user-meta">
+          <strong id="sidebarUserName">Usuario</strong>
+          <span id="sidebarUserRole">Cargo</span>
+        </div>
+        <button class="btn-icon" onclick="logout()" title="Cerrar Sesión">🚪</button>
+      </div>
+    </aside>
+
+    <!-- SIDEBAR OVERLAY (mobile) -->
+    <div class="sidebar-overlay hidden" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content" id="mainContent">
+
+      <!-- TOP BAR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="btn-icon topbar-menu" onclick="openSidebar()" title="Menú">☰</button>
+          <div class="breadcrumb">
+            <span id="breadcrumbTitle">Dashboard</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn-icon" onclick="toggleTheme()" id="themeToggle" title="Cambiar tema">🌙</button>
+          <button class="btn-icon" onclick="abrirModalActividad()" title="Nueva Actividad">➕</button>
+          <div class="topbar-user" onclick="showSection('configuracion')">
+            <div class="user-avatar-sm" id="topbarAvatar">U</div>
+            <span id="topbarUserName" class="topbar-username">Usuario</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- SECTIONS -->
+
+      <!-- DASHBOARD -->
+      <section class="section active" id="section-dashboard">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Dashboard</h1>
+            <p class="section-subtitle" id="dashboardGreeting">Buenos días</p>
+          </div>
+          <div class="section-actions">
+            <button class="btn-primary" onclick="abrirModalActividad()">+ Nueva Actividad</button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid" id="kpiGrid">
+          <div class="kpi-card kpi-total">
+            <div class="kpi-icon">📋</div>
+            <div class="kpi-data">
+              <div class="kpi-value" id="statTotal">0</div>
+              <div class="kpi-label">Total Actividades</div>
+            </div>
+          </div>
+          <div class="kpi-card kpi-done">
+            <div class="kpi-icon">✅</div>
+            <div class="kpi-data">
+              <div class="kpi-value" id="statFinalizadas">0</div>
+              <div class="kpi-label">Finalizadas</div>
+            </div>
+          </div>
+          <div class="kpi-card kpi-overdue">
+            <div class="kpi-icon">⚠️</div>
+            <div class="kpi-data">
+              <div class="kpi-value" id="statVencidas">0</div>
+              <div class="kpi-label">Vencidas</div>
+            </div>
+          </div>
+          <div class="kpi-card kpi-pct">
+            <div class="kpi-icon">📈</div>
+            <div class="kpi-data">
+              <div class="kpi-value" id="statCumplimiento">0%</div>
+              <div class="kpi-label">Cumplimiento</div>
+            </div>
+            <div class="kpi-progress">
+              <div class="kpi-progress-bar" id="progressBar" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="dashboard-row">
+          <div class="card card-chart">
+            <div class="card-header">
+              <h3>Distribución por Estado</h3>
+            </div>
+            <div class="donut-wrap">
+              <canvas id="statusChartCanvas" width="200" height="200"></canvas>
+              <div class="donut-legend" id="statusLegend"></div>
+            </div>
+          </div>
+          <div class="card card-chart">
+            <div class="card-header">
+              <h3>Distribución por Prioridad</h3>
+            </div>
+            <div class="donut-wrap">
+              <canvas id="priorityChartCanvas" width="200" height="200"></canvas>
+              <div class="donut-legend" id="priorityLegend"></div>
+            </div>
+          </div>
+          <div class="card card-upcoming">
+            <div class="card-header">
+              <h3>Próximos Vencimientos</h3>
+              <span class="card-hint">Próximos 7 días</span>
+            </div>
+            <div id="upcomingList" class="upcoming-list"></div>
+          </div>
+        </div>
+
+        <!-- Admin chart -->
+        <div class="card" id="adminChartSection" style="display:none;">
+          <div class="card-header">
+            <h3>Cumplimiento del Equipo</h3>
+            <div class="control-group" id="adminTools2">
+              <select id="filtroColaborador" onchange="aplicarFiltroColaborador()" class="select-sm">
+                <option value="">Todos los colaboradores</option>
+              </select>
+            </div>
+          </div>
+          <div class="chart-wrap" id="chartCumplimiento"></div>
+        </div>
+
+        <!-- Recent activity -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Actividades Recientes</h3>
+            <button class="btn-link" onclick="showSection('actividades')">Ver todas →</button>
+          </div>
+          <div id="recentList" class="recent-list"></div>
+        </div>
+      </section>
+
+      <!-- ACTIVIDADES -->
+      <section class="section" id="section-actividades">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Actividades</h1>
+            <p class="section-subtitle">Consolidado de todas las actividades registradas</p>
+          </div>
+          <div class="section-actions">
+            <button class="btn-primary" onclick="abrirModalActividad()">+ Nueva</button>
+          </div>
+        </div>
+
+        <!-- Filters bar -->
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" class="search-input" placeholder="Buscar actividad..." oninput="filtrarTabla()" />
+          </div>
+          <div class="filter-group">
+            <select id="filtroEstado" class="select-sm" onchange="filtrarTabla()">
+              <option value="">Todos los estados</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="En proceso">En proceso</option>
+              <option value="En espera">En espera</option>
+              <option value="Finalizado">Finalizado</option>
+            </select>
+            <select id="filtroPrioridad" class="select-sm" onchange="filtrarTabla()">
+              <option value="">Todas las prioridades</option>
+              <option value="Alta">Alta</option>
+              <option value="Media">Media</option>
+              <option value="Baja">Baja</option>
+            </select>
+            <select id="filtroVencida" class="select-sm" onchange="filtrarTabla()">
+              <option value="">Todas</option>
+              <option value="si">Solo vencidas</option>
+              <option value="no">No vencidas</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button class="btn-secondary" onclick="exportarXLSX()">📤 XLSX</button>
+            <button class="btn-secondary" onclick="document.getElementById('fileImport').click()">📥 Importar</button>
+            <input type="file" id="fileImport" class="hidden" accept=".xlsx" onchange="importarXLSX(event)" />
+          </div>
+        </div>
+
+        <!-- Count badge -->
+        <div class="table-meta">
+          <span id="tableCount" class="table-count">0 actividades</span>
+          <button class="btn-link" onclick="limpiarFiltros()">Limpiar filtros</button>
+        </div>
+
+        <div class="table-wrap">
+          <table id="tablaActividades">
+            <thead>
+              <tr>
+                <th style="width:90px;">Acciones</th>
+                <th class="sortable" onclick="ordenarTabla('fechaInicio')"><div class="sort-wrap"><span>Inicio</span><span class="sort-indicator" id="sort-fechaInicio">↕</span></div></th>
+                <th class="sortable" onclick="ordenarTabla('fechaCompromiso')"><div class="sort-wrap"><span>Compromiso</span><span class="sort-indicator" id="sort-fechaCompromiso">↕</span></div></th>
+                <th class="sortable" onclick="ordenarTabla('colaborador')"><div class="sort-wrap"><span>Colaborador</span><span class="sort-indicator" id="sort-colaborador">↕</span></div></th>
+                <th class="sortable" onclick="ordenarTabla('actividad')"><div class="sort-wrap"><span>Actividad</span><span class="sort-indicator" id="sort-actividad">↕</span></div></th>
+                <th class="sortable" onclick="ordenarTabla('prioridad')"><div class="sort-wrap"><span>Prioridad</span><span class="sort-indicator" id="sort-prioridad">↕</span></div></th>
+                <th class="sortable" onclick="ordenarTabla('cuadrante')"><div class="sort-wrap"><span>Cuadrante</span><span class="sort-indicator" id="sort-cuadrante">↕</span></div></th>
+                <th class="sortable" onclick="ordenarTabla('estado')"><div class="sort-wrap"><span>Estado</span><span class="sort-indicator" id="sort-estado">↕</span></div></th>
+                <th class="sortable" onclick="ordenarTabla('vencida')"><div class="sort-wrap"><span>Vencida</span><span class="sort-indicator" id="sort-vencida">↕</span></div></th>
+              </tr>
+            </thead>
+            <tbody id="tbodyActividades"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="empty-state hidden">
+          <div class="empty-icon">📭</div>
+          <p>No hay actividades que mostrar</p>
+          <button class="btn-primary" onclick="abrirModalActividad()">+ Crear primera actividad</button>
+        </div>
+      </section>
+
+      <!-- KANBAN -->
+      <section class="section" id="section-kanban">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Tablero Kanban</h1>
+            <p class="section-subtitle">Gestiona el flujo de trabajo visualmente</p>
+          </div>
+          <div class="section-actions">
+            <button class="btn-primary" onclick="abrirModalActividad()">+ Nueva</button>
+          </div>
+        </div>
+        <div class="kanban-board">
+          <div class="kanban-col" id="col-Pendiente" ondragover="dragOver(event)" ondrop="drop(event,'Pendiente')">
+            <div class="kanban-col-header" style="--col-color:#64748b;">
+              <span class="col-dot"></span>
+              <h3>Pendiente</h3>
+              <span class="col-count" id="cnt-Pendiente">0</span>
+            </div>
+            <div class="kanban-cards" id="cards-Pendiente"></div>
+          </div>
+          <div class="kanban-col" id="col-En proceso" ondragover="dragOver(event)" ondrop="drop(event,'En proceso')">
+            <div class="kanban-col-header" style="--col-color:#2563eb;">
+              <span class="col-dot"></span>
+              <h3>En Proceso</h3>
+              <span class="col-count" id="cnt-En proceso">0</span>
+            </div>
+            <div class="kanban-cards" id="cards-En proceso"></div>
+          </div>
+          <div class="kanban-col" id="col-En espera" ondragover="dragOver(event)" ondrop="drop(event,'En espera')">
+            <div class="kanban-col-header" style="--col-color:#d97706;">
+              <span class="col-dot"></span>
+              <h3>En Espera</h3>
+              <span class="col-count" id="cnt-En espera">0</span>
+            </div>
+            <div class="kanban-cards" id="cards-En espera"></div>
+          </div>
+          <div class="kanban-col" id="col-Finalizado" ondragover="dragOver(event)" ondrop="drop(event,'Finalizado')">
+            <div class="kanban-col-header" style="--col-color:#16a34a;">
+              <span class="col-dot"></span>
+              <h3>Finalizado</h3>
+              <span class="col-count" id="cnt-Finalizado">0</span>
+            </div>
+            <div class="kanban-cards" id="cards-Finalizado"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- EISENHOWER -->
+      <section class="section" id="section-eisenhower">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Matriz de Eisenhower</h1>
+            <p class="section-subtitle">Prioriza y clasifica tu trabajo estratégicamente</p>
+          </div>
+        </div>
+        <div class="eisenhower-grid">
+          <div class="quad quad-ui">
+            <div class="quad-header">
+              <span class="quad-number">I</span>
+              <div>
+                <h3>Urgente e Importante</h3>
+                <p>Hacer de inmediato — Crisis, plazos críticos</p>
+              </div>
+            </div>
+            <div class="eisenhower-list" id="qUrgImp"></div>
+          </div>
+          <div class="quad quad-inu">
+            <div class="quad-header">
+              <span class="quad-number">II</span>
+              <div>
+                <h3>Importante no Urgente</h3>
+                <p>Planificar — Desarrollo, crecimiento</p>
+              </div>
+            </div>
+            <div class="eisenhower-list" id="qImpNoUrg"></div>
+          </div>
+          <div class="quad quad-uni">
+            <div class="quad-header">
+              <span class="quad-number">III</span>
+              <div>
+                <h3>Urgente no Importante</h3>
+                <p>Delegar — Interrupciones, urgencias menores</p>
+              </div>
+            </div>
+            <div class="eisenhower-list" id="qUrgNoImp"></div>
+          </div>
+          <div class="quad quad-nuni">
+            <div class="quad-header">
+              <span class="quad-number">IV</span>
+              <div>
+                <h3>No Urgente no Importante</h3>
+                <p>Reducir / Eliminar — Pérdida de tiempo</p>
+              </div>
+            </div>
+            <div class="eisenhower-list" id="qNoUrgNoImp"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- NOTAS -->
+      <section class="section" id="section-notas">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Notas Rápidas</h1>
+            <p class="section-subtitle">Apuntes, recordatorios e ideas rápidas</p>
+          </div>
+          <div class="section-actions">
+            <button class="btn-primary" onclick="crearNota()">+ Nueva Nota</button>
+          </div>
+        </div>
+        <div class="notes-grid" id="notesContainer">
+          <div class="empty-state">
+            <div class="empty-icon">📝</div>
+            <p>No hay notas. Crea tu primera nota.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- REPORTES -->
+      <section class="section" id="section-reportes">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Reportes</h1>
+            <p class="section-subtitle">Análisis y métricas del equipo</p>
+          </div>
+          <div class="section-actions">
+            <button class="btn-secondary" onclick="exportarXLSX()">📤 Exportar XLSX</button>
+          </div>
+        </div>
+
+        <div class="reports-grid">
+          <div class="card">
+            <div class="card-header"><h3>Cumplimiento por Colaborador</h3></div>
+            <div class="chart-wrap" id="reporteColaboradores"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Actividades por Cuadrante</h3></div>
+            <div class="chart-wrap" id="reporteCuadrantes"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Resumen Estadístico</h3></div>
+            <div id="reporteResumen" class="report-summary"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Actividades Vencidas</h3></div>
+            <div id="reporteVencidas" class="vencidas-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONFIGURACION -->
+      <section class="section" id="section-configuracion">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Configuración</h1>
+            <p class="section-subtitle">Preferencias del sistema y gestión de datos</p>
+          </div>
+        </div>
+
+        <div class="config-grid">
+          <!-- Perfil -->
+          <div class="card config-card">
+            <div class="card-header"><h3>👤 Mi Perfil</h3></div>
+            <div class="profile-info" id="profileInfo"></div>
+            <button class="btn-secondary mt-12" onclick="editarPerfil()">Editar perfil</button>
+          </div>
+
+          <!-- Tema -->
+          <div class="card config-card">
+            <div class="card-header"><h3>🎨 Apariencia</h3></div>
+            <div class="theme-options">
+              <label class="theme-opt" onclick="setTheme('light')">
+                <div class="theme-preview light-prev"></div>
+                <span>Claro</span>
+              </label>
+              <label class="theme-opt" onclick="setTheme('dark')">
+                <div class="theme-preview dark-prev"></div>
+                <span>Oscuro</span>
+              </label>
+              <label class="theme-opt" onclick="setTheme('ocean')">
+                <div class="theme-preview ocean-prev"></div>
+                <span>Oceánico</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Backup -->
+          <div class="card config-card">
+            <div class="card-header"><h3>💾 Auto-guardado y Backup</h3></div>
+            <div class="config-options">
+              <button class="btn-secondary full-width mb-8" onclick="configurarCarpetaAutoGuardado()">📁 Configurar carpeta</button>
+              <button class="btn-secondary full-width mb-8" onclick="guardarAhoraEnCarpeta()">💾 Guardar ahora</button>
+              <button class="btn-secondary full-width" onclick="restaurarDesdeArchivo()">♻️ Restaurar JSON</button>
+            </div>
+          </div>
+
+          <!-- Admin -->
+          <div class="card config-card" id="adminCard" style="display:none;">
+            <div class="card-header"><h3>🛡️ Administración</h3></div>
+            <div class="config-options">
+              <button class="btn-secondary full-width mb-8" onclick="abrirModalUsuarios()">👥 Gestión Usuarios</button>
+              <button class="btn-danger full-width" onclick="limpiarTodo()">🗑️ Vaciar Base de Datos</button>
+            </div>
+            <p class="config-note">Estas acciones son irreversibles y afectan a todos los usuarios.</p>
+          </div>
+
+          <!-- Notificaciones -->
+          <div class="card config-card">
+            <div class="card-header"><h3>🔔 Notificaciones</h3></div>
+            <div class="config-options">
+              <label class="toggle-label">
+                <span>Alertas de vencimiento</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="notifVencidas" checked onchange="savePrefs()">
+                  <span class="toggle-slider"></span>
+                </label>
+              </label>
+              <label class="toggle-label">
+                <span>Resumen semanal (lunes)</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="notifLunes" checked onchange="savePrefs()">
+                  <span class="toggle-slider"></span>
+                </label>
+              </label>
+              <label class="toggle-label">
+                <span>Sonido de notificación</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="notifSonido" onchange="savePrefs()">
+                  <span class="toggle-slider"></span>
+                </label>
+              </label>
+            </div>
+          </div>
+
+          <!-- Info -->
+          <div class="card config-card">
+            <div class="card-header"><h3>ℹ️ Acerca de</h3></div>
+            <div class="about-info">
+              <p><strong>Panel de Productividad</strong></p>
+              <p>Versión 2.0</p>
+              <p>Sistema de gestión de tareas corporativo con soporte para múltiples usuarios, Kanban, Eisenhower y reportes.</p>
+              <hr class="divider"/>
+              <p class="config-note">Desarrollado con tecnología web estándar. Compatible con Chrome, Edge y Firefox.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- end main-content -->
+  </div><!-- end app-shell -->
+
+  <!-- CHATBOT -->
+  <div id="chatbot" class="chatbot minimized hidden">
+    <div class="chat-header" onclick="toggleChatbot()">
+      <div class="chat-header-left">
+        <span class="chat-avatar">🤖</span>
+        <div>
+          <span class="chat-title">Asistente IA</span>
+          <span class="chat-status">En línea</span>
+        </div>
+      </div>
+      <span id="chatToggleIcon" class="chat-chevron">▲</span>
+    </div>
+    <div class="chat-body" id="chatBody"></div>
+    <div class="chat-input-area">
+      <input type="text" id="chatInput" placeholder="Escribe 'ayuda' para comenzar..." onkeypress="if(event.key==='Enter') sendChatMsg()" />
+      <button onclick="sendChatMsg()">➤</button>
+    </div>
+  </div>
+
+  <!-- FAB (mobile) -->
+  <button class="fab" onclick="abrirModalActividad()" title="Nueva Actividad" id="fabBtn">+</button>
+
+  <script src="app.js"></script>
+</body>
+</html>

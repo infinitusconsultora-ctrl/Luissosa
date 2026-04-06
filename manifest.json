@@ -1,0 +1,11 @@
+{
+  "name": "Panel de Productividad",
+  "short_name": "Productividad",
+  "description": "Panel ejecutivo de productividad para gestión de actividades, Kanban y Eisenhower",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#16324f",
+  "theme_color": "#16324f",
+  "orientation": "any",
+  "icons": []
+}
